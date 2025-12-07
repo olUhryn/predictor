@@ -1,0 +1,16 @@
+version = 0.1
+
+[dev.deploy.parameters]
+stack_name = "predictor-app"
+resolve_s3 = true
+s3_prefix = "predictor-app"
+region = "eu-central-1"
+profile = "noon"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+disable_rollback = true
+parameter_overrides = "DbClient=\"pg\" DbPort=\"5432\""
+image_repositories = []
+
+[dev.global.parameters]
+region = "eu-central-1"

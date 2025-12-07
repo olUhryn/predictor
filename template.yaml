@@ -1,0 +1,186 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: >-
+  predictor
+Transform:
+  - AWS::Serverless-2016-10-31
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 30
+    Tracing: Active
+    CodeUri: .
+    LoggingConfig:
+      LogFormat: JSON
+  Api:
+    TracingEnabled: true
+    Auth:
+      DefaultAuthorizer: CognitoAuth
+      Authorizers:
+        CognitoAuth:
+          UserPoolArn: arn:aws:cognito-idp:eu-central-1:443553455921:userpool/eu-central-1_WMXwSmchP
+          IdentitySource: method.request.header.Authorization
+Parameters:
+  DbClient:
+    Type: String
+    Default: pg
+  DbPort:
+    Type: String
+    Default: 5432
+  DbHost:
+    Type: String
+    NoEcho: true
+  DbName:
+    Type: String
+    NoEcho: true
+  DbUserName:
+    Type: String
+    NoEcho: true
+  DbPassword:
+    Type: String
+    NoEcho: true
+  AiApiKey:
+    Type: String
+    NoEcho: true
+  CMCApiKey:
+    Type: String
+    NoEcho: true
+
+Metadata:
+  PredictorConfig: &PredictorConfig
+    Environment:
+      Variables:
+        DB_CLIENT: !Ref DbClient
+        DB_PORT: !Ref DbPort
+        DB_SECRET_ARN: !Ref PredictorSecret
+    Policies:
+      - !Ref PredictorSecretAccessPolicy
+
+Resources:
+  PredictorSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "/${AWS::StackName}/db/credentials"
+      SecretString:
+        Fn::Join:
+          [
+            "",
+            [
+              "{",
+              '"DB_HOST": "',
+              !Ref DbHost,
+              '",',
+              '"DB_NAME": "',
+              !Ref DbName,
+              '",',
+              '"DB_USER_NAME": "',
+              !Ref DbUserName,
+              '",',
+              '"DB_PASSWORD": "',
+              !Ref DbPassword,
+              '",',
+              '"CMC_API_KEY": "',
+              !Ref CMCApiKey,
+              '",',
+              '"AI_API_KEY": "',
+              !Ref AiApiKey,
+              '"',
+              "}",
+            ],
+          ]
+  PredictorSecretAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: "secretsmanager:GetSecretValue"
+            Resource: !Ref PredictorSecret
+
+  MyApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: dev
+  CorsOptionsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/cors.handleOptions
+      Description: Remove auth headers for options.
+      Events:
+        OptionsProxy:
+          Type: Api
+          Properties:
+            RestApiId: !Ref MyApi
+            Path: /{proxy+}
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
+  AddCoinFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/app.addCoin
+      Architectures:
+        - x86_64
+      MemorySize: 128
+      Description: Adds a new coin to DB
+      <<: *PredictorConfig
+      Events:
+        AddCoin:
+          Type: Api
+          Properties:
+            RestApiId: !Ref MyApi
+            Path: /coin
+            Method: POST
+  GetAllCoinListFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/app.getAllCoinList
+      Architectures:
+        - x86_64
+      MemorySize: 128
+      Description: Get all Coins from DB
+      <<: *PredictorConfig
+      Events:
+        GetAllCoinList:
+          Type: Api
+          Properties:
+            RestApiId: !Ref MyApi
+            Path: /get-all-coins-list
+            Method: GET
+  GetPredictionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/app.getPrediction
+      Architectures:
+        - x86_64
+      MemorySize: 128
+      Description: Gets prediction from AI
+      <<: *PredictorConfig
+      Events:
+        GetPrediction:
+          Type: Api
+          Properties:
+            RestApiId: !Ref MyApi
+            Path: /get-prediction
+            Method: POST
+
+  ApplicationResourceGroup:
+    Type: AWS::ResourceGroups::Group
+    Properties:
+      Name:
+        Fn::Sub: ApplicationInsights-SAM-${AWS::StackName}
+      ResourceQuery:
+        Type: CLOUDFORMATION_STACK_1_0
+
+  ApplicationInsightsMonitoring:
+    Type: AWS::ApplicationInsights::Application
+    Properties:
+      ResourceGroupName:
+        Ref: ApplicationResourceGroup
+      AutoConfigurationEnabled: "true"
+
+Outputs:
+  WebEndpoint:
+    Description: API Gateway endpoint URL for Prod stage
+    Value: !Sub "https://${MyApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/dev/"
