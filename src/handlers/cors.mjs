@@ -1,4 +1,4 @@
-export const addCoin = async (event) => {
+export const handleOptions = async (event) => {
   return {
     statusCode: 200,
     headers: {
