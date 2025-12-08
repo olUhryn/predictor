@@ -5,7 +5,7 @@ import {
   SecretsManagerClient,
   GetSecretValueCommand,
 } from "@aws-sdk/client-secrets-manager";
-
+import withHandler from "../middleware/withHandler.js";
 // 2. Initialize the Secrets Manager client globally
 // This creates the client object once per cold start.
 const secretsManagerClient = new SecretsManagerClient();
@@ -63,8 +63,8 @@ const knex = Knex({
   connection,
 });
 
-export const addCoin = async (event) => {
-  try {
+export const addCoin = async (event) =>
+  withHandler(async () => {
     const body = JSON.parse(event.body);
     const { name, symbol } = body;
     const [coinId] = await knex("coins")
@@ -75,42 +75,14 @@ export const addCoin = async (event) => {
       .returning("coin_id");
 
     return {
-      statusCode: 200,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers":
-          "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-        "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-        "Content-Type": "application/json",
+      body: {
+        coinId,
       },
-      body: JSON.stringify({
-        message: `All good, here is coin id: ${coinId}`,
-        input: event,
-      }),
     };
-  } catch (e) {
-    console.error(e);
-    return {
-      statusCode: 465,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers":
-          "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-        "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: `It fkd ${e}`,
-        input: e,
-      }),
-    };
-  }
-};
+  });
 
-export const getAllCoinList = async (event) => {
-  console.log(credentials);
-  console.log(process.env);
-  try {
+export const getAllCoinList = async (event) =>
+  withHandler(async () => {
     const response = await axios.get(
       "https://pro-api.coinmarketcap.com/v1/cryptocurrency/listings/latest",
       {
@@ -121,38 +93,14 @@ export const getAllCoinList = async (event) => {
     );
 
     return {
-      statusCode: 200,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers":
-          "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-        "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+      body: {
         coins: response.data.data,
-      }),
-    };
-  } catch (e) {
-    console.error(e);
-    return {
-      statusCode: 465,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers":
-          "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-        "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-        "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        message: `${e}`,
-        input: e,
-      }),
     };
-  }
-};
-export const getPrediction = async (event) => {
-  try {
+  });
+
+export const getPrediction = async (event) =>
+  withHandler(async () => {
     const body = JSON.parse(event.body);
     const { name, symbol } = body;
     const response = await ai.models.generateContent({
@@ -175,33 +123,8 @@ I need you to return **ONLY** the valid, single-line, un-escaped JSON string. **
     });
 
     return {
-      statusCode: 200,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers":
-          "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-        "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+      body: {
         prediction: response,
-      }),
-    };
-  } catch (e) {
-    console.error(e);
-    return {
-      statusCode: 465,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers":
-          "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-        "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-        "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        message: `${e}`,
-        input: e,
-      }),
     };
-  }
-};
+  });
