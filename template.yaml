@@ -57,6 +57,24 @@ Metadata:
       - !Ref PredictorSecretAccessPolicy
 
 Resources:
+  # PredictorDB:
+  #   Type: AWS::RDS::DBInstance
+  #   Properties:
+  #     DBInstanceClass: db.t4g.micro
+  #     StorageType: gp2
+  #     MultiAZ: false
+  #     DBName: !Ref DbName
+  #     AllocatedStorage: 20
+  #     Engine: postgres
+  #     PubliclyAccessible: true
+  #     Port: !Ref DbPort
+  #     MasterUsername: !Ref DbUserName
+  #     MasterUserAuthenticationType: password
+  #     MasterUserPassword: !Ref DbPassword
+  #     BackupRetentionPeriod: 1
+  #     DBSubnetGroupName: 
+  #     VPCSecurityGroups: 
+
   PredictorSecret:
     Type: AWS::SecretsManager::Secret
     Properties:
@@ -98,10 +116,11 @@ Resources:
             Action: "secretsmanager:GetSecretValue"
             Resource: !Ref PredictorSecret
 
-  MyApi:
+  PredictorApi:
     Type: AWS::Serverless::Api
     Properties:
       StageName: dev
+
   CorsOptionsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -111,11 +130,12 @@ Resources:
         OptionsProxy:
           Type: Api
           Properties:
-            RestApiId: !Ref MyApi
+            RestApiId: !Ref PredictorApi
             Path: /{proxy+}
             Method: OPTIONS
             Auth:
               Authorizer: NONE
+              
   AddCoinFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -129,7 +149,7 @@ Resources:
         AddCoin:
           Type: Api
           Properties:
-            RestApiId: !Ref MyApi
+            RestApiId: !Ref PredictorApi
             Path: /coin
             Method: POST
   GetAllCoinListFunction:
@@ -145,7 +165,7 @@ Resources:
         GetAllCoinList:
           Type: Api
           Properties:
-            RestApiId: !Ref MyApi
+            RestApiId: !Ref PredictorApi
             Path: /get-all-coins-list
             Method: GET
   GetPredictionFunction:
@@ -161,7 +181,7 @@ Resources:
         GetPrediction:
           Type: Api
           Properties:
-            RestApiId: !Ref MyApi
+            RestApiId: !Ref PredictorApi
             Path: /get-prediction
             Method: POST
 
@@ -183,4 +203,4 @@ Resources:
 Outputs:
   WebEndpoint:
     Description: API Gateway endpoint URL for Prod stage
-    Value: !Sub "https://${MyApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/dev/"
+    Value: !Sub "https://${PredictorApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/dev/"
