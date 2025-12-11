@@ -1,4 +1,5 @@
 import SecretService from "./services/SecretsService.mjs";
+import knex from 'knex';
 
 const { DB_PORT, DB_CLIENT } = process.env;
 const { DB_HOST, DB_NAME, DB_USER_NAME, DB_PASSWORD } =
@@ -13,7 +14,7 @@ const connection = {
   password: DB_PASSWORD,
 };
 
-const dbClient = Knex({
+const dbClient = knex({
   client: DB_CLIENT,
   connection,
 });

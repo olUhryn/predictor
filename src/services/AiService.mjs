@@ -11,8 +11,25 @@ const AiService = {
   async getContent(prompt) {
     try {
       return await AI.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: "gemini-2.5-flash-lite",
         contents: prompt,
+      });
+    } catch (error) {
+      throw error;
+    }
+  },
+  async getWebContent(prompt) {
+    try {
+      return await AI.models.generateContent({
+        model: "gemini-2.5-flash-lite",
+        contents: prompt,
+        config: {
+          tools: [
+            {
+              googleSearch: {},
+            },
+          ],
+        },
       });
     } catch (error) {
       throw error;

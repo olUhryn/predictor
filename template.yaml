@@ -7,7 +7,7 @@ Transform:
 Globals:
   Function:
     Runtime: nodejs20.x
-    Timeout: 30
+    Timeout: 300
     Tracing: Active
     CodeUri: .
     LoggingConfig:
